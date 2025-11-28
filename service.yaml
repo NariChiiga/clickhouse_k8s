@@ -1,0 +1,26 @@
+# service.yaml - сервис Kubernetes для доступа к ClickHouse
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}-service
+  labels:
+    app: {{ .Chart.Name }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+  - name: http
+    port: {{ .Values.service.port }}
+    targetPort: http
+    protocol: TCP
+  - name: tcp
+    port: {{ .Values.service.portTCP }}
+    targetPort: tcp
+    protocol: TCP
+  - name: https
+    port: {{ .Values.service.portHTTPS }}
+    targetPort: https
+    protocol: TCP
+  selector:
+    app: {{ .Chart.Name }}

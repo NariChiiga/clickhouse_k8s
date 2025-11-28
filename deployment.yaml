@@ -1,0 +1,77 @@
+# deployment.yaml - развертывание ClickHouse в Kubernetes
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    app: {{ .Chart.Name }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.deployment.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Chart.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Chart.Name }}
+    spec:
+      containers:
+      - name: {{ .Chart.Name }}
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.service.port }}
+          protocol: TCP
+        - name: tcp
+          containerPort: {{ .Values.service.portTCP }}
+          protocol: TCP
+        - name: https
+          containerPort: {{ .Values.service.portHTTPS }}
+          protocol: TCP
+        env:
+        - name: CLICKHOUSE_DB
+          value: "default"
+        - name: CLICKHOUSE_USER
+          value: "admin"
+        - name: CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT
+          value: "1"
+        volumeMounts:
+        - name: config-volume
+          mountPath: /etc/clickhouse-server/config.d/custom.xml
+          subPath: custom.xml
+        - name: users-volume
+          mountPath: /etc/clickhouse-server/users.d/custom-users.xml
+          subPath: custom-users.xml
+        {{- if .Values.persistence.enabled }}
+        - name: data
+          mountPath: /var/lib/clickhouse
+        {{- end }}
+        resources:
+          {{- toYaml .Values.deployment.resources | nindent 12 }}
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config-volume
+        configMap:
+          name: {{ .Chart.Name }}-config
+      - name: users-volume
+        configMap:
+          name: {{ .Chart.Name }}-users
+      {{- if .Values.persistence.enabled }}
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ .Chart.Name }}-pvc
+      {{- end }}

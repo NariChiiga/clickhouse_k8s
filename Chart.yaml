@@ -1,0 +1,7 @@
+# Chart.yaml - метаданные Helm чарта для ClickHouse
+apiVersion: v2
+name: clickhouse
+description: A Helm chart for deploying ClickHouse single instance on Kubernetes
+type: application
+version: 0.1.0
+appVersion: "23.3"

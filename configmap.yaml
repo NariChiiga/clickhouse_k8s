@@ -1,0 +1,101 @@
+# configmap.yaml - конфигурационные файлы для ClickHouse
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-config
+  labels:
+    app: {{ .Chart.Name }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+data:
+  custom.xml: |
+    <?xml version="1.0"?>
+    <yandex>
+      <!-- Основные настройки сервера -->
+      <logger>
+        <level>information</level>
+        <log>/var/log/clickhouse-server/clickhouse-server.log</log>
+        <errorlog>/var/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+      </logger>
+      
+      <listen_host>{{ .Values.clickhouse.config.listen_host }}</listen_host>
+      
+      <max_connections>{{ .Values.clickhouse.config.max_connections }}</max_connections>
+      <keep_alive_timeout>{{ .Values.clickhouse.config.keep_alive_timeout }}</keep_alive_timeout>
+      <uncompressed_cache_size>{{ .Values.clickhouse.config.uncompressed_cache_size }}</uncompressed_cache_size>
+      <mark_cache_size>{{ .Values.clickhouse.config.mark_cache_size }}</mark_cache_size>
+      
+      <!-- Пути к данным -->
+      <path>/var/lib/clickhouse/</path>
+      <tmp_path>/var/lib/clickhouse/tmp/</tmp_path>
+      <user_files_path>/var/lib/clickhouse/user_files/</user_files_path>
+      
+      <!-- Настройки безопасности -->
+      <display_name>ClickHouse Server</display_name>
+    </yandex>
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-users
+  labels:
+    app: {{ .Chart.Name }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+data:
+  custom-users.xml: |
+    <?xml version="1.0"?>
+    <yandex>
+      <!-- Профили настроек -->
+      <profiles>
+        <default>
+          <max_memory_usage>10000000000</max_memory_usage>
+          <use_uncompressed_cache>0</use_uncompressed_cache>
+          <load_balancing>random</load_balancing>
+        </default>
+        {{- range $name, $profile := .Values.profiles }}
+        <{{ $name }}>
+          {{- range $key, $value := $profile }}
+          <{{ $key }}>{{ $value }}</{{ $key }}>
+          {{- end }}
+        </{{ $name }}>
+        {{- end }}
+      </profiles>
+      
+      <!-- Квоты -->
+      <quotas>
+        <default>
+          {{- range .Values.quotas.default }}
+          <interval>
+            <duration>{{ .interval }}</duration>
+            <queries>{{ .queries }}</queries>
+            <errors>{{ .errors }}</errors>
+            <result_rows>{{ .result_rows }}</result_rows>
+            <read_rows>{{ .read_rows }}</read_rows>
+            <execution_time>{{ .execution_time }}</execution_time>
+          </interval>
+          {{- end }}
+        </default>
+      </quotas>
+      
+      <!-- Пользователи -->
+      <users>
+        {{- range .Values.clickhouse.users }}
+        <{{ .name }}>
+          <password>{{ .password }}</password>
+          <networks>
+            <ip>{{ .networks.ip }}</ip>
+          </networks>
+          <profile>{{ .profile }}</profile>
+          <quota>{{ .quota }}</quota>
+          {{- if .databases }}
+          <allow_databases>
+            {{- range .databases }}
+            <database>{{ . }}</database>
+            {{- end }}
+          </allow_databases>
+          {{- end }}
+        </{{ .name }}>
+        {{- end }}
+      </users>
+    </yandex>
